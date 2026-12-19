@@ -62,6 +62,25 @@ header label:after{left:28px;top:26px;width:6px;height:1.5px;background:currentC
 input{padding:12px 18px 12px 44px;border-radius:28px;border:1px solid transparent;background:var(--soft);width:240px;font:14px var(--sans);color:var(--ink);transition:border-color .2s,background .2s}
 input:focus{background:white;border-color:#d6d0ca}
 input::placeholder{color:#8a837d}
+.tools{display:flex;align-items:center;gap:10px}
+#favs{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;transition:background .2s}
+#favs:hover{background:var(--soft)}
+#favs svg,.fav svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+#favs span{position:absolute;top:4px;right:2px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--ink);color:white;font-size:10px;font-weight:600;line-height:17px;text-align:center}
+#favs span:empty{display:none}
+
+/* Card com botão de favorito por cima da foto */
+.tile{position:relative;display:flex;flex-direction:column;min-width:0}
+.tile .card{flex:1}
+.fav{position:absolute;top:10px;right:10px;z-index:2;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#ffffffd9;color:var(--ink);box-shadow:0 2px 10px -4px #0003;transition:transform .2s,background .2s,color .2s}
+.fav:hover{background:white;transform:scale(1.06)}
+.fav[aria-pressed=true]{color:#a8443a}
+.fav[aria-pressed=true] svg{fill:currentColor;animation:pop .35s cubic-bezier(.2,.7,.2,1.4)}
+@keyframes pop{50%{transform:scale(1.25)}}
+.info .title{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.info .title .fav{position:static;flex:none;width:48px;height:48px;margin-top:14px;background:var(--soft);box-shadow:none}
+.info small a{text-decoration:underline;text-decoration-color:#c9c2bb;text-underline-offset:3px}
+.info small a:hover{text-decoration-color:currentColor}
 
 section{scroll-margin:110px}
 #showcase>section{margin:88px 0}
@@ -119,12 +138,18 @@ del{font-size:13px;color:#8a837d}
 /* Lista completa */
 #results{padding-top:24px}
 #results h2{margin:16px 0 22px}
-#filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#filters button{border:1px solid #ddd8d3;border-radius:26px;font-size:13px;padding:11px 17px;transition:border-color .2s}
-#filters button:hover{border-color:var(--ink)}
+#filters{display:flex;gap:12px 8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#filters .types,#filters .selects{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#filters select{max-width:230px;text-overflow:ellipsis}
+#filters .clear{border:0;padding:11px 4px;font-size:12px;text-decoration:underline;text-underline-offset:3px;color:var(--muted)}
+#filters .clear:hover{color:var(--ink)}
+#filters .clear[hidden]{display:none}
+#filters .types button{border:1px solid #ddd8d3;border-radius:26px;font-size:13px;padding:11px 17px;transition:border-color .2s}
+#filters .types button:hover{border-color:var(--ink)}
 #filters [aria-pressed=true],#more{background:var(--ink);color:white;border-color:var(--ink)}
-#sort{margin-left:auto;appearance:none;-webkit-appearance:none;border:1px solid #ddd8d3;border-radius:26px;padding:11px 38px 11px 17px;font:13px var(--sans);color:var(--ink);background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231c1916' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 16px center;cursor:pointer}
+#filters select{appearance:none;-webkit-appearance:none;border:1px solid #ddd8d3;border-radius:26px;padding:11px 38px 11px 17px;font:13px var(--sans);color:var(--ink);background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231c1916' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 16px center;cursor:pointer}
 #more:not([hidden]){display:flex;margin:48px auto}
+#more[hidden]{display:none}
 [role=status]{color:var(--muted);font-size:13px;margin:18px 0 0}
 /* Rodapé: fecha a página no preto da intro, de ponta a ponta */
 footer{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:48px 32px;margin-top:96px;padding:72px 0 104px;background:#040404;color:#b9b3ad;font-size:14px;box-shadow:0 0 0 100vmax #040404;clip-path:inset(0 -100vmax)}
@@ -145,9 +170,37 @@ footer a:focus-visible,footer button:focus-visible{outline-color:white}
 .wa-float:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}}
 
+/* Galeria do produto */
+.stage .track{display:flex;width:100%;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.stage .track::-webkit-scrollbar{display:none}
+.slide{flex:none;width:100%;height:100%;scroll-snap-align:center;overflow:hidden;cursor:zoom-in}
+.slide img{display:block;width:100%;height:100%;object-fit:contain;padding:9%;mix-blend-mode:multiply;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.slide.magnify img{transform:scale(1.9);transition-duration:.2s}
+.stage .off{z-index:2;pointer-events:none}
+.dots{position:absolute;left:0;right:0;bottom:16px;display:none;justify-content:center;gap:6px;pointer-events:none}
+.dots i{margin:0;box-shadow:none;width:6px;height:6px;border-radius:50%;background:#1c191633;transition:background .2s,width .2s}
+.dots i.on{width:18px;border-radius:3px;background:var(--ink)}
+.thumbs{display:flex;gap:10px;margin-top:14px;overflow-x:auto;scrollbar-width:none}
+.thumbs button{flex:none;width:76px;aspect-ratio:1;border-radius:12px;background:var(--soft);border:1px solid transparent;overflow:hidden;transition:border-color .2s}
+.thumbs button[aria-current=true]{border-color:var(--ink)}
+.thumbs img{width:100%;height:100%;object-fit:contain;padding:10%;mix-blend-mode:multiply}
+.zoom{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#f4f2ef;color:var(--ink)}
+.zoom::backdrop{background:#000a}
+.zoom .track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.zoom .track::-webkit-scrollbar{display:none}
+.zoom .frame{flex:none;width:100%;height:100%;display:grid;place-items:center;scroll-snap-align:center;padding:4vmin}
+.zoom img{max-width:100%;max-height:100%;object-fit:contain;mix-blend-mode:multiply}
+.zoom button{position:fixed;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:white;font-size:18px;box-shadow:0 4px 18px -8px #0005}
+.zoom .close{top:20px;right:20px}
+.zoom .prev{left:20px;top:50%;translate:0 -50%}
+.zoom .next{right:20px;top:50%;translate:0 -50%}
+.zoom.single .prev,.zoom.single .next{display:none}
+.zoom button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
 /* Produto */
 #leave{padding:26px 0;font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase}
 .product{display:grid;grid-template-columns:1.1fr 1fr;gap:7%;align-items:center;margin-bottom:80px}
+.gallery,.info{min-width:0}
 .gallery .photo{max-height:72vh;aspect-ratio:1;margin:0;border-radius:20px}
 .gallery .photo img{padding:9%}
 .gallery .off{top:20px;left:20px;font-size:12px;padding:6px 11px}
@@ -177,7 +230,11 @@ legend{padding:0;font-size:11.5px;font-weight:500;letter-spacing:.16em;text-tran
   nav{order:3;width:100%;justify-content:space-between;gap:4px;font-size:11.5px;letter-spacing:.1em}
   nav a{padding:12px 0}
   header img,main header img{width:70px}
-  input{font-size:16px;width:min(61vw,260px);padding-block:11px}
+  input{font-size:16px;width:min(calc(90vw - 150px),260px);padding-block:11px}
+  .tools{gap:4px}
+  .fav{top:6px;right:6px;width:34px;height:34px}
+  .fav svg{width:16px;height:16px}
+  .info .title .fav{margin-top:8px}
   section{scroll-margin:112px}
   .copy{padding:34px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 12px}
@@ -200,11 +257,17 @@ legend{padding:0;font-size:11.5px;font-weight:500;letter-spacing:.16em;text-tran
   .photo{border-radius:12px;margin-bottom:14px}
   .off{top:8px;left:8px;font-size:10px;padding:4px 7px}
   .rail a{padding-inline:22px;font-size:26px}
-  #filters button{padding:10px 12px;font-size:12px}
-  #sort{margin-left:0;width:100%;margin-top:4px}
+  #filters .types button{padding:10px 12px;font-size:12px}
+  #filters .selects{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  #filters select{max-width:none;width:100%;min-width:0;padding-inline:14px 30px;background-position:right 12px center}
+  #filters .selects select:first-child{grid-column:1/-1}
+  #filters .clear{grid-column:1/-1;justify-self:start;padding-block:4px}
   .product{display:block;margin-bottom:44px}
   .gallery .photo{height:auto;max-height:none;aspect-ratio:1.15;margin-bottom:24px}
-  .gallery .photo img{padding:6%}
+  .gallery .photo img,.slide img{padding:6%}
+  .thumbs{display:none}
+  .dots{display:flex}
+  .zoom .prev,.zoom .next{display:none}
   #leave{padding:16px 0}
   .info h2{font-size:40px;margin:10px 0 18px}
   #price strong{font-size:26px}
@@ -217,7 +280,7 @@ legend{padding:0;font-size:11.5px;font-weight:500;letter-spacing:.16em;text-tran
   /* No celular o botão vira um círculo; na página do produto, a barra de compra assume o lugar dele. */
   .wa-float{width:54px;height:54px;padding:0;justify-content:center;right:16px;bottom:calc(16px + env(safe-area-inset-bottom))}
   .wa-float span{display:none}
-  main:has(.dock.show) .wa-float{opacity:0;pointer-events:none;transform:translateY(20px)}
+  main:has(#detail:not([hidden])) .wa-float{opacity:0;pointer-events:none;transform:translateY(20px)}
   .dock div{display:flex;flex-direction:column;min-width:0}
   .dock span{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dock strong{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -225,3 +288,6 @@ legend{padding:0;font-size:11.5px;font-weight:500;letter-spacing:.16em;text-tran
 }
 @media(max-height:650px){.cue{width:30px;height:30px}.cue:after{margin:6px auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:380px){
+  footer{grid-template-columns:1fr}
+}

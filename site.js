@@ -163,6 +163,48 @@ function normalize(text) {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 }
 
+// Chave de comparação de marcas: "Dolce&Gabbana" e "Dolce & Gabbana" são a mesma marca.
+const brandKey = text => normalize(text).replace(/[^a-z0-9]/g, '')
+
+// Favoritos e vistos recentemente ficam no próprio aparelho (localStorage), sem conta.
+const store = {
+  get(name) { try { return JSON.parse(localStorage.getItem('soff:' + name)) || [] } catch { return [] } },
+  set(name, value) { try { localStorage.setItem('soff:' + name, JSON.stringify(value)) } catch {} }
+}
+let favorites = store.get('favoritos')
+let viewed = store.get('vistos')
+const heart = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.3s-7.6-4.6-9.2-9.4C1.7 7.6 3.9 4.4 7.2 4.4c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.5 3.2 4.4 6.5-1.6 4.8-9.2 9.4-9.2 9.4Z"/></svg>'
+function favoriteButton(item) {
+  const button = element('button', '')
+  button.className = 'fav'
+  button.dataset.id = item.id
+  button.innerHTML = heart
+  paintFavorite(button)
+  button.onclick = event => {
+    event.preventDefault()
+    event.stopPropagation()
+    const saved = favorites.includes(item.id)
+    favorites = saved ? favorites.filter(id => id !== item.id) : [item.id, ...favorites]
+    store.set('favoritos', favorites)
+    for (const other of document.querySelectorAll('.fav[data-id="' + item.id + '"]')) paintFavorite(other)
+    updateFavoriteCount()
+    if (category === 'Favoritos' && !results.hidden && !search.value.trim()) filter()
+  }
+  return button
+}
+function paintFavorite(button) {
+  const saved = favorites.includes(button.dataset.id)
+  const item = perfumes.find(p => p.id === button.dataset.id)
+  button.setAttribute('aria-pressed', saved)
+  button.setAttribute('aria-label', (saved ? 'Remover dos favoritos: ' : 'Salvar nos favoritos: ') + displayName(item))
+}
+function updateFavoriteCount() {
+  const count = favorites.filter(id => perfumes.some(p => p.id === id)).length
+  const link = select('#favs')
+  link.querySelector('span').textContent = count || ''
+  link.setAttribute('aria-label', 'Favoritos' + (count ? ', ' + count + (count === 1 ? ' perfume' : ' perfumes') : ''))
+}
+
 function element(tag, text) {
   const node = document.createElement(tag)
   node.textContent = text
@@ -278,11 +320,14 @@ const collections = [
 ]
 
 function cardFor(item) {
+  const tile = element('div', '')
+  tile.className = 'tile'
   const card = element('a', '')
   card.className = 'card'
   card.href = '#perfume/' + item.id
   card.append(productView(item))
-  return card
+  tile.append(card, favoriteButton(item))
+  return tile
 }
 
 // Relevância: perfume avulso disponível com foto → kits e complementares → esgotados → sem foto.
@@ -292,6 +337,7 @@ function rank(item) {
   if (!inStock(item)) return 2
   return isExtra(item) ? 1 : 0
 }
+for (const item of perfumes) if (item.missing && typeof gallery !== 'undefined' && gallery[item.id]) item.missing = false
 perfumes.sort((a, b) => rank(a) - rank(b))
 
 const sorting = element('select', '')
@@ -320,20 +366,50 @@ function showMore() {
   more.hidden = shown >= matches.length
 }
 
+// Faixas de preço pelo menor preço disponível do produto.
+const priceRanges = [
+  ['', 'Qualquer preço', () => true],
+  ['ate300', 'Até R$ 300', v => v <= 300],
+  ['300a600', 'R$ 300 a R$ 600', v => v > 300 && v <= 600],
+  ['600a1000', 'R$ 600 a R$ 1.000', v => v > 600 && v <= 1000],
+  ['mais1000', 'Acima de R$ 1.000', v => v > 1000]
+]
+let brandFilter = ''
+let priceFilter = ''
+function inCategory(item) {
+  if (category === 'Favoritos') return favorites.includes(item.id)
+  return category === 'Todos' || item.types.includes(category.toLowerCase())
+}
+function listHash() {
+  return category === 'Favoritos' ? '#favoritos' : brandFilter && category === 'Todos' ? '#marca/' + brandFilter : ''
+}
 function filter() {
   const terms = normalize(search.value.trim()).split(/\s+/)
+  const fitsPrice = priceRanges.find(([value]) => value === priceFilter)[2]
   matches = perfumes.filter(item => {
-    if (category !== 'Todos' && !item.types.includes(category.toLowerCase())) return false
+    if (!inCategory(item)) return false
+    if (brandFilter && brandKey(brandOf(item)) !== brandFilter) return false
+    if (priceFilter && !fitsPrice(offerFor(item).value)) return false
     const text = normalize(brandOf(item) + ' ' + (details[item.id]?.brand || '') + ' ' + item.name + ' ' +
       displayName(item) + ' ' + item.types.join(' ') + ' ' + item.url.replaceAll('-', ' '))
     return terms.every(term => text.includes(term))
   })
-  sortMatches()
-  for (const button of document.querySelectorAll('#filters button')) {
+  if (category === 'Favoritos' && sorting.value === 'relevance') matches.sort((a, b) => favorites.indexOf(a.id) - favorites.indexOf(b.id))
+  else sortMatches()
+  for (const button of document.querySelectorAll('#filters .types button')) {
     button.setAttribute('aria-pressed', button.textContent === category)
   }
-  select('#results h2').textContent = search.value.trim() ? 'Resultados da busca' : category
-  select('[role=status]').textContent = matches.length ? matches.length + (matches.length === 1 ? ' produto' : ' produtos') : 'Nenhum resultado. Tente outro nome ou categoria.'
+  fillBrandOptions()
+  priceSelect.value = priceFilter
+  clearButton.hidden = !brandFilter && !priceFilter
+  // O endereço acompanha a página: marca e favoritos podem ser abertos por link.
+  if (detail.hidden && location.hash !== listHash()) history.replaceState(null, '', listHash() || location.pathname + location.search)
+  const brandName = brandFilter && brandList.find(name => brandKey(name) === brandFilter)
+  select('#results h2').textContent = search.value.trim() ? 'Resultados da busca' : brandName && category === 'Todos' ? brandName : category
+  const empty = category === 'Favoritos' && !favorites.length
+    ? 'Você ainda não salvou nenhum perfume. Toque no coração de um perfume para guardá-lo aqui.'
+    : 'Nenhum resultado. Tente outro nome, marca ou faixa de preço.'
+  select('[role=status]').textContent = matches.length ? matches.length + (matches.length === 1 ? ' produto' : ' produtos') : empty
   grid.replaceChildren()
   shown = 0
   showMore()
@@ -354,18 +430,68 @@ function returnTo(id) {
   search.value = ''
   results.hidden = true
   showcase.hidden = false
+  brandFilter = ''
+  priceFilter = ''
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+  renderViewed()
   const section = document.getElementById(id)
   if (section) section.scrollIntoView()
   else window.scrollTo(0, 0)
 }
 
+const brandList = [...new Set(perfumes.map(brandOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+const typeButtons = element('div', '')
+typeButtons.className = 'types'
 for (const type of ['Todos', 'Feminino', 'Masculino', 'Unissex']) {
   const button = element('button', type)
   button.onclick = () => browse(type)
-  select('#filters').append(button)
+  typeButtons.append(button)
 }
-select('#filters').append(sorting)
+const brandSelect = element('select', '')
+brandSelect.setAttribute('aria-label', 'Filtrar por marca')
+const priceSelect = element('select', '')
+priceSelect.setAttribute('aria-label', 'Filtrar por preço')
+for (const [value, label] of priceRanges) {
+  const option = element('option', label)
+  option.value = value
+  priceSelect.append(option)
+}
+const clearButton = element('button', 'Limpar filtros')
+clearButton.className = 'clear'
+const selects = element('div', '')
+selects.className = 'selects'
+selects.append(brandSelect, priceSelect, sorting, clearButton)
+select('#filters').append(typeButtons, selects)
+// Só oferece marcas que têm produtos na categoria e faixa escolhidas, com a contagem.
+function fillBrandOptions() {
+  const fitsPrice = priceRanges.find(([value]) => value === priceFilter)[2]
+  const counts = new Map()
+  for (const item of perfumes) {
+    if (!inCategory(item) || (priceFilter && !fitsPrice(offerFor(item).value))) continue
+    const brand = brandOf(item)
+    if (brand) counts.set(brand, (counts.get(brand) || 0) + 1)
+  }
+  const all = element('option', 'Todas as marcas')
+  all.value = ''
+  const options = brandList.filter(name => counts.has(name) || brandKey(name) === brandFilter).map(name => {
+    const option = element('option', name + ' (' + (counts.get(name) || 0) + ')')
+    option.value = brandKey(name)
+    return option
+  })
+  brandSelect.replaceChildren(all, ...options)
+  brandSelect.value = brandFilter
+}
 sorting.onchange = filter
+brandSelect.onchange = () => { brandFilter = brandSelect.value; filter() }
+priceSelect.onchange = () => { priceFilter = priceSelect.value; filter() }
+clearButton.onclick = () => { brandFilter = ''; priceFilter = ''; filter() }
+
+function openBrand(key) {
+  brandFilter = key
+  priceFilter = ''
+  search.value = ''
+  browse('Todos')
+}
 
 function collection({ type, brand, name, edition, ids }) {
   const section = element('section', '')
@@ -415,9 +541,9 @@ rail.onmouseleave = () => hovering = false
 rail.onpointerdown = () => setPause(true)
 rail.onfocusin = () => setPause(true)
 for (let copy = 0; copy < 2; copy++) {
-  for (const brand of brands) {
+  for (const brand of brands.filter(b => brandList.some(name => brandKey(name) === brandKey(b.name)))) {
     const link = element('a', brand.name)
-    link.href = 'https://www.soff.com.br' + brand.path
+    link.href = '#marca/' + brandKey(brand.name)
     if (copy) {
       link.tabIndex = -1
       link.setAttribute('aria-hidden','true')
@@ -439,7 +565,17 @@ function slide(now) {
 }
 const money = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
 const [women, men, shared] = collections.map(collection)
-showcase.append(women, strip, men, shared)
+const recent = element('section', '')
+recent.id = 'vistos'
+recent.innerHTML = '<div class="heading"><h2>Vistos recentemente</h2></div><div class="grid"></div>'
+function renderViewed() {
+  const items = viewed.map(id => perfumes.find(p => p.id === id)).filter(Boolean).slice(0, 4)
+  recent.hidden = !items.length
+  recent.querySelector('.grid').replaceChildren(...items.map(cardFor))
+}
+showcase.append(women, strip, men, shared, recent)
+renderViewed()
+updateFavoriteCount()
 requestAnimationFrame(slide)
 for (const link of document.querySelectorAll('nav a, footer a[data-go]')) {
   link.onclick = event => {
@@ -448,7 +584,7 @@ for (const link of document.querySelectorAll('nav a, footer a[data-go]')) {
   }
 }
 select('#home').onclick = () => returnTo()
-select('#back').onclick = () => returnTo(category.toLowerCase())
+select('#back').onclick = () => returnTo(brandFilter && category === 'Todos' ? 'marcas' : category.toLowerCase())
 more.onclick = showMore
 search.oninput = () => search.value.trim() ? browse('Todos') : returnTo()
 
@@ -473,7 +609,8 @@ function closeProduct() {
   detail.hidden = true
   previousSection.hidden = false
   document.title = 'Soff Perfumes — Catálogo'
-  if (location.hash) history.replaceState(null, '', location.href.split('#')[0])
+  const hash = previousSection === results ? listHash() : ''
+  if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname + location.search)
   window.scrollTo(0, previousScroll)
 }
 
@@ -541,10 +678,124 @@ function renderPrice(item, variants) {
   choose(variants.find(v => v.available) || variants[0])
 }
 
+// Galeria do produto: fotos da loja oficial (perfumes/galeria), deslizáveis, com miniaturas,
+// lupa no desktop e tela cheia ao tocar.
+function photosOf(item) {
+  if (item.id === '15765') return ['perfumes/elixir-2.webp']
+  const count = typeof gallery !== 'undefined' ? gallery[item.id] || 0 : 0
+  if (count) return Array.from({ length: count }, (_, i) => 'perfumes/galeria/' + item.id + '-' + (i + 1) + '.webp')
+  return item.missing ? [] : ['perfumes/' + item.id + '.webp']
+}
+const finePointer = matchMedia('(hover: hover) and (pointer: fine)')
+function renderGallery(item, title) {
+  const box = select('.gallery')
+  const photos = photosOf(item)
+  const frame = productView(item).firstChild
+  if (!photos.length) return box.append(frame)
+  frame.querySelector('img')?.remove()
+  frame.classList.add('stage')
+  const track = element('div', '')
+  track.className = 'track'
+  photos.forEach((src, index) => {
+    const slide = element('button', '')
+    slide.className = 'slide'
+    slide.setAttribute('aria-label', 'Ampliar foto ' + (index + 1) + ' de ' + photos.length)
+    const image = element('img', '')
+    image.src = src
+    image.alt = index ? '' : title
+    image.decoding = 'async'
+    if (index) image.loading = 'lazy'
+    else image.fetchPriority = 'high'
+    slide.append(image)
+    slide.onclick = () => openZoom(photos, index, title)
+    if (finePointer.matches) {
+      slide.onpointermove = event => {
+        const r = slide.getBoundingClientRect()
+        image.style.transformOrigin = ((event.clientX - r.left) / r.width * 100) + '% ' + ((event.clientY - r.top) / r.height * 100) + '%'
+        slide.classList.add('magnify')
+      }
+      slide.onpointerleave = () => slide.classList.remove('magnify')
+    }
+    track.append(slide)
+  })
+  frame.prepend(track)
+  box.append(frame)
+  if (photos.length < 2) return
+  const thumbs = element('div', '')
+  thumbs.className = 'thumbs'
+  thumbs.setAttribute('aria-label', 'Fotos do produto')
+  photos.forEach((src, index) => {
+    const thumb = element('button', '')
+    thumb.setAttribute('aria-label', 'Ver foto ' + (index + 1))
+    const image = element('img', '')
+    image.src = src
+    image.alt = ''
+    image.loading = 'lazy'
+    thumb.append(image)
+    thumb.onclick = () => track.scrollTo({ left: index * track.clientWidth, behavior: reduced.matches ? 'auto' : 'smooth' })
+    thumbs.append(thumb)
+  })
+  const dots = element('div', '')
+  dots.className = 'dots'
+  dots.setAttribute('aria-hidden', 'true')
+  dots.append(...photos.map(() => element('i', '')))
+  frame.append(dots)
+  const mark = () => {
+    const current = Math.round(track.scrollLeft / track.clientWidth)
+    thumbs.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', i === current))
+    dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === current))
+  }
+  track.onscroll = mark
+  mark()
+  box.append(thumbs)
+}
+const zoom = element('dialog', '')
+zoom.className = 'zoom'
+zoom.innerHTML = '<div class="track"></div><button class="close" aria-label="Fechar">✕</button><button class="prev" aria-label="Foto anterior">←</button><button class="next" aria-label="Próxima foto">→</button>'
+document.body.append(zoom)
+const zoomTrack = zoom.querySelector('.track')
+const zoomStep = direction => zoomTrack.scrollBy({ left: direction * zoomTrack.clientWidth, behavior: reduced.matches ? 'auto' : 'smooth' })
+zoom.querySelector('.close').onclick = () => zoom.close()
+zoom.querySelector('.prev').onclick = () => zoomStep(-1)
+zoom.querySelector('.next').onclick = () => zoomStep(1)
+zoom.onclick = event => { if (event.target === zoom || event.target.classList.contains('frame')) zoom.close() }
+zoom.onkeydown = event => {
+  if (event.key === 'ArrowRight') zoomStep(1)
+  if (event.key === 'ArrowLeft') zoomStep(-1)
+}
+function openZoom(photos, index, title) {
+  zoomTrack.replaceChildren(...photos.map((src, i) => {
+    const frame = element('div', '')
+    frame.className = 'frame'
+    const image = element('img', '')
+    image.src = src
+    image.alt = title + (photos.length > 1 ? ' — foto ' + (i + 1) + ' de ' + photos.length : '')
+    frame.append(image)
+    return frame
+  }))
+  zoom.classList.toggle('single', photos.length < 2)
+  zoom.showModal()
+  zoomTrack.scrollLeft = index * zoomTrack.clientWidth
+}
+
 function routeProduct() {
+  const brandRoute = location.hash.match(/^#marca\/(.+)$/)
+  if (brandRoute && brandList.some(name => brandKey(name) === brandRoute[1])) {
+    if (!intro.hidden) openCatalog()
+    return openBrand(brandRoute[1])
+  }
+  if (location.hash === '#favoritos') {
+    if (!intro.hidden) openCatalog()
+    brandFilter = ''
+    priceFilter = ''
+    search.value = ''
+    return browse('Favoritos')
+  }
   const item = perfumes.find(p => location.hash === '#perfume/' + p.id)
   if (!item) return closeProduct()
   if (!intro.hidden) openCatalog()
+  viewed = [item.id, ...viewed.filter(id => id !== item.id)].slice(0, 12)
+  store.set('vistos', viewed)
   if (detail.hidden) {
     previousSection = results.hidden ? showcase : results
     previousScroll = window.scrollY
@@ -561,7 +812,7 @@ function routeProduct() {
       <div class="gallery"></div>
       <div class="info">
         <small></small>
-        <h2 tabindex="-1"></h2>
+        <div class="title"><h2 tabindex="-1"></h2></div>
         <div id="price" aria-live="polite"></div>
         <fieldset id="sizes"><legend>Volume</legend></fieldset>
         <a class="buy">Comprar pelo WhatsApp</a>
@@ -572,17 +823,16 @@ function routeProduct() {
     <div class="grid"></div>
     <div class="dock" aria-hidden="true"><div><span></span><strong></strong></div><a class="buy" tabindex="-1">Comprar</a></div>`
   select('#leave').onclick = closeProduct
-  const photo = productView(item).firstChild
-  const image = photo.querySelector('img')
-  if (image) {
-    image.alt = (brand ? brand + ' ' : '') + name
-    image.loading = 'eager'
-    image.fetchPriority = 'high'
-    if (item.id === '15765') image.src = 'perfumes/elixir-2.webp'
+  renderGallery(item, (brand ? brand + ' ' : '') + name)
+  const label = select('.info small')
+  if (brand) {
+    const link = element('a', brand)
+    link.href = '#marca/' + brandKey(brand)
+    label.append(link, item.types.length ? ' · ' : '')
   }
-  select('.gallery').append(photo)
-  select('.info small').textContent = [brand, ...item.types].filter(Boolean).join(' · ')
+  label.append(item.types.join(' · '))
   select('.info h2').textContent = name
+  select('.info .title').append(favoriteButton(item))
   renderPrice(item, data.variants)
   watchDock()
   const related = perfumes.filter(p => p.id !== item.id && !p.missing && inStock(p) &&
