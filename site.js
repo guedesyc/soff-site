@@ -477,6 +477,24 @@ function closeProduct() {
   window.scrollTo(0, previousScroll)
 }
 
+// Compra pelo WhatsApp da Soff, com a mensagem já escrita: perfume, volume, preço e link da página.
+const WHATSAPP = '5571999583586'
+function setBuy(item, size, price, available) {
+  const perfume = [brandOf(item), displayName(item)].filter(Boolean).join(' ') + (size ? ' (' + size + ')' : '')
+  const value = price.replace(/^A partir/, 'a partir')
+  const message = available
+    ? `Olá! Quero comprar: ${perfume} — ${value}. Vi no site: ${location.href}`
+    : `Olá! Quero saber quando este produto volta a ficar disponível: ${perfume}. Vi no site: ${location.href}`
+  const href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(message)
+  for (const button of document.querySelectorAll('#detail .buy')) {
+    button.href = href
+    button.target = '_blank'
+    button.rel = 'noopener'
+  }
+  select('.info .buy').textContent = available ? 'Comprar pelo WhatsApp' : 'Consultar disponibilidade'
+  select('.dock a').textContent = available ? 'Comprar' : 'Consultar'
+}
+
 function renderPrice(item, variants) {
   const options = select('#sizes')
   const priceBox = select('#price')
@@ -492,11 +510,10 @@ function renderPrice(item, variants) {
     priceBox.append(current)
     if (!variant.available) priceBox.append(element('p', 'Indisponível neste volume'))
     else if (item.id === '15765') priceBox.append(element('p', '10x de ' + money.format(variant.price / 10) + ' sem juros'))
-    const label = variant.available ? 'Comprar na Soff ↗' : 'Consultar disponibilidade ↗'
-    for (const button of document.querySelectorAll('#detail .buy')) button.textContent = label
-    select('.dock span').textContent = variant.size.replace(/(\d)ml/i, '$1 ml')
+    const size = variant.size.replace(/(\d)ml/i, '$1 ml')
+    setBuy(item, size, money.format(variant.price), variant.available)
+    select('.dock span').textContent = size
     select('.dock strong').textContent = money.format(variant.price)
-    select('.dock a').textContent = variant.available ? 'Comprar' : 'Consultar'
   }
   if (!variants.length) {
     options.hidden = true
@@ -505,9 +522,9 @@ function renderPrice(item, variants) {
     const current = element('strong', offer.label)
     if (offer.off) current.append(element('span', '−' + offer.off + '%'))
     priceBox.append(current)
+    setBuy(item, '', offer.label, inStock(item))
     select('.dock span').textContent = brandOf(item)
     select('.dock strong').textContent = offer.label
-    select('.dock a').textContent = 'Comprar'
     return
   }
   const byVolume = [...variants].sort((a,b) => parseInt(a.size,10) - parseInt(b.size,10))
@@ -547,8 +564,8 @@ function routeProduct() {
         <h2 tabindex="-1"></h2>
         <div id="price" aria-live="polite"></div>
         <fieldset id="sizes"><legend>Volume</legend></fieldset>
-        <a class="buy">Comprar na Soff ↗</a>
-        <p>A compra é finalizada na loja oficial da Soff, onde você confirma volume, preço e disponibilidade.</p>
+        <a class="buy">Comprar pelo WhatsApp</a>
+        <p>Você fala direto com a Soff pelo WhatsApp para confirmar volume, preço e disponibilidade e finalizar a compra.</p>
       </div>
     </div>
     <h2>Você também pode gostar</h2>
@@ -566,7 +583,6 @@ function routeProduct() {
   select('.gallery').append(photo)
   select('.info small').textContent = [brand, ...item.types].filter(Boolean).join(' · ')
   select('.info h2').textContent = name
-  for (const button of detail.querySelectorAll('.buy')) button.href = item.url
   renderPrice(item, data.variants)
   watchDock()
   const related = perfumes.filter(p => p.id !== item.id && !p.missing && inStock(p) &&
