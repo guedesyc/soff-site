@@ -126,8 +126,24 @@ del{font-size:13px;color:#8a837d}
 #sort{margin-left:auto;appearance:none;-webkit-appearance:none;border:1px solid #ddd8d3;border-radius:26px;padding:11px 38px 11px 17px;font:13px var(--sans);color:var(--ink);background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231c1916' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 16px center;cursor:pointer}
 #more:not([hidden]){display:flex;margin:48px auto}
 [role=status]{color:var(--muted);font-size:13px;margin:18px 0 0}
-footer{display:flex;justify-content:space-between;padding:32px 0 40px;border-top:1px solid var(--line);gap:20px;color:var(--muted);font-size:13px}
-footer a:hover,footer button:hover{color:var(--ink)}
+/* Rodapé: fecha a página no preto da intro, de ponta a ponta */
+footer{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:48px 32px;margin-top:96px;padding:72px 0 104px;background:#040404;color:#b9b3ad;font-size:14px;box-shadow:0 0 0 100vmax #040404;clip-path:inset(0 -100vmax)}
+footer img{display:block;width:120px;height:auto;margin-bottom:22px}
+footer p{margin:0;max-width:340px;line-height:1.6}
+footer h2{font:500 11px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#7d7670;margin:0 0 18px}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+footer li{white-space:nowrap}
+footer a,footer button{color:#e5e1dc;transition:color .2s}
+footer a:hover,footer button:hover{color:white}
+footer a:focus-visible,footer button:focus-visible{outline-color:white}
+.foot-base{grid-column:1/-1;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:26px;border-top:1px solid #ffffff1f;font-size:12px;color:#8a837d}
+.foot-base button{font-size:12px;color:#b9b3ad}
+
+/* WhatsApp flutuante */
+.wa-float{position:fixed;right:max(24px,env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));z-index:25;display:flex;align-items:center;gap:10px;height:52px;padding:0 20px 0 16px;border-radius:30px;background:var(--ink);color:white;font-size:13px;font-weight:500;letter-spacing:.02em;box-shadow:0 0 0 1px #ffffff2e,0 12px 32px -12px #000a;transition:transform .3s cubic-bezier(.2,.7,.2,1),opacity .3s,background .2s;animation:rise .6s .4s backwards cubic-bezier(.2,.7,.2,1)}
+.wa-float:hover{background:#3a3530;transform:translateY(-2px)}
+.wa-float:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
 
 /* Produto */
 #leave{padding:26px 0;font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase}
@@ -167,8 +183,8 @@ legend{padding:0;font-size:11.5px;font-weight:500;letter-spacing:.16em;text-tran
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 12px}
   .card h3,.grid h3{font-size:14px}
   .price strong{font-size:14px}
-  footer{flex-wrap:wrap}
-  footer span{order:3;width:100%}
+  footer{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px 20px;padding-top:56px;font-size:13.5px}
+  .foot-brand{grid-column:1/-1}
 }
 @media(max-width:760px){
   #bottle{width:min(143vw,86svh);top:46%}
@@ -198,6 +214,10 @@ legend{padding:0;font-size:11.5px;font-weight:500;letter-spacing:.16em;text-tran
   .dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;align-items:center;justify-content:space-between;gap:16px;padding:12px max(5vw,16px) calc(12px + env(safe-area-inset-bottom));background:#fffffff5;border-top:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateY(110%);transition:transform .35s cubic-bezier(.2,.7,.2,1)}
   .dock.show{transform:none}
   main:has(#detail:not([hidden])) footer{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+  /* No celular o botão vira um círculo; na página do produto, a barra de compra assume o lugar dele. */
+  .wa-float{width:54px;height:54px;padding:0;justify-content:center;right:16px;bottom:calc(16px + env(safe-area-inset-bottom))}
+  .wa-float span{display:none}
+  main:has(.dock.show) .wa-float{opacity:0;pointer-events:none;transform:translateY(20px)}
   .dock div{display:flex;flex-direction:column;min-width:0}
   .dock span{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dock strong{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}

@@ -441,7 +441,7 @@ const money = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
 const [women, men, shared] = collections.map(collection)
 showcase.append(women, strip, men, shared)
 requestAnimationFrame(slide)
-for (const link of document.querySelectorAll('nav a')) {
+for (const link of document.querySelectorAll('nav a, footer a[data-go]')) {
   link.onclick = event => {
     event.preventDefault()
     returnTo(link.hash.slice(1))
